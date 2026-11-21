@@ -45,7 +45,10 @@ SECRET = (os.getenv("GASTOS_SECRET") or "").encode()
 COOKIE = "gastos_sesion"
 VIDA = 90 * 24 * 3600
 
+import intentos
+
 app = FastAPI()
+intentos.instala(app)   # 10 contraseñas malas en 15 min desde una IP: bloqueada 15 min (intentos.py)
 # Un solo uvicorn, pero las rutas síncronas van en hilos: el atajo y la web a la vez se pisarían el leer-modificar-escribir.
 cerrojo = threading.Lock()
 
