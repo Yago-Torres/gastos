@@ -23,7 +23,7 @@ CATS = [("super", "Súper"), ("fuera", "Comer fuera"), ("ocio", "Ocio"), ("trans
         ("casa", "Casa"), ("suscripciones", "Suscripciones"), ("ropa", "Ropa"), ("otros", "Otros")]
 # Ingreso del ciclo y día de cobro. Sin sueldo fijo: GASTOS_INGRESO=0 y GASTOS_COBRO=1 (meses naturales)
 # (meses naturales); con ingreso 0 lo que debería gastar sale de lo que gasta de media, no de un %.
-AJUSTES = {"ingreso": float(os.getenv("GASTOS_INGRESO", "1600")), "dia_cobro": int(os.getenv("GASTOS_COBRO", "28"))}
+AJUSTES = {"ingreso": float(os.getenv("GASTOS_INGRESO", "0")), "dia_cobro": int(os.getenv("GASTOS_COBRO", "1"))}
 EMPTY = {"cats": [{"id": i, "n": n, "presu": 0} for i, n in CATS], "gastos": [], "ajustes": dict(AJUSTES),
          "reglas": [], "rechazadas": [], "recurrentes": {}}
 SRCS = {"web", "atajo", "applepay", "bot", "ticket", "banco", "siri", "correo"}
@@ -434,7 +434,7 @@ def mes_mas(y, m, n):
 
 
 def ciclo(ref, cobro):
-    """[inicio, fin] del ciclo de cobro que contiene ref. Cobrando el 28: del 28 al 27."""
+    """[inicio, fin] del ciclo de cobro que contiene ref. Cobrando el 28, por ejemplo: del 28 al 27."""
     ini = dia_de(ref.year, ref.month, cobro)
     if ini > ref:
         ini = dia_de(*mes_mas(ref.year, ref.month, -1), cobro)

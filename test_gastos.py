@@ -4,6 +4,7 @@ import tempfile
 from datetime import date
 
 os.environ["GASTOS_DB"] = os.path.join(tempfile.mkdtemp(), "data.json")
+os.environ["GASTOS_INGRESO"] = "2000"                # un ingreso de ejemplo (el de verdad va en el entorno)
 os.environ.pop("TELEGRAM_TOKEN", None)        # las pruebas no mandan nada a Telegram
 import main as m  # noqa: E402
 
@@ -45,13 +46,13 @@ sucio = {"cats": cats, "gastos": [
 limpio = m.clean(sucio)
 assert [g["id"] for g in limpio["gastos"]] == ["c", "a"], limpio
 assert limpio["gastos"][0]["cat"] == "otros" and limpio["gastos"][1]["importe"] == 3.2
-assert {k: limpio["ajustes"][k] for k in ("ingreso", "dia_cobro")} == {"ingreso": 1600, "dia_cobro": 31}
+assert {k: limpio["ajustes"][k] for k in ("ingreso", "dia_cobro")} == {"ingreso": 2000, "dia_cobro": 31}
 assert m.clean(limpio) == limpio
 
-# cuánto debería gastar: % de 1600 redondeado a 5 €, y el ahorro es lo que sobra
+# cuánto debería gastar: % del ingreso (2000) redondeado a 5 €, y el ahorro es lo que sobra
 sug = m.sugeridos(limpio, d(2026, 10, 25))
-assert sug["casa"]["importe"] == 480 and sug["fuera"]["importe"] == 130 and sug["super"]["importe"] == 175
-assert 1600 - sum(s["importe"] for s in sug.values()) == 320    # el 20 % de ahorro
+assert sug["casa"]["importe"] == 600 and sug["fuera"]["importe"] == 160 and sug["super"]["importe"] == 220
+assert 2000 - sum(s["importe"] for s in sug.values()) == 400    # el 20 % de ahorro
 
 # la llamada del atajo: categoría por nombre, por pista, texto de la notificación y sin duplicar
 m.PASS, m.SECRET = "x", b"y"
