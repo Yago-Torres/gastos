@@ -46,9 +46,11 @@ COOKIE = "gastos_sesion"
 VIDA = 90 * 24 * 3600
 
 import intentos
+import metricas
 
 app = FastAPI()
 intentos.instala(app)   # 10 contraseñas malas en 15 min desde una IP: bloqueada 15 min (intentos.py)
+metricas.instala(app, "gastos-aitana" if "aitana" in str(DB) else "gastos")   # peticiones, tiempos y fallos por minuto → observa.db (metricas.py)
 # Un solo uvicorn, pero las rutas síncronas van en hilos: el atajo y la web a la vez se pisarían el leer-modificar-escribir.
 cerrojo = threading.Lock()
 
