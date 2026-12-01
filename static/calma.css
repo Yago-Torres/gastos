@@ -857,3 +857,103 @@ html[data-aparato="conserje"] .c-toast { border-radius: 2px; box-shadow: inset 0
 .cj-medalla .cj-cifra { font: 500 19px/1 var(--cj-titulo, Georgia); fill: var(--texto); }
 .cj-medalla small { font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--suave); }
 @media (prefers-reduced-motion: no-preference) { .cj-medalla .cj-aro { transition: stroke-dasharray 1s cubic-bezier(.3, 1.1, .5, 1); } }
+/* ===================================================================================================
+   Oficina — la carcasa de invest (Ajustes → Aparato → Oficina). Fuente: ~/estilo/oficina.css.
+   aplica.sh la pega detrás de calma.css. TODO cuelga de html[data-aparato="oficina"]: con Calma no cambia nada.
+   La idea (25/11, elegida por Yago en un probador de tres sobre su Hoy: se quedó con dos juntas): la base limpia
+   de invest.yagotg.dev (blanco y negro tipo Trade Republic, cartas planas con borde fino, cifras grandes, Inter)
+   y encima el pixel art de su comité de inversión: en Hoy, una franja de oficina donde cada hábito es un
+   trabajador en su mesa (los hechos se van a casa), y en todas las páginas, becarios en la esquina que hacen
+   cosas y sueltan tonterías. Lo dibujado está en ~/estilo/oficina.js, que calma.js carga solo con este aparato.
+   Sus colores mandan sobre el tema (!important, como plano y conserje): calma.js pone los del tema en línea.
+   =================================================================================================== */
+html[data-aparato="oficina"] {
+  --fondo: #FFFFFF !important; --carta: #FFFFFF !important; --carta-2: #F4F4F5 !important; --texto: #0B0B0C !important;
+  --suave: #6B6B72 !important; --tenue: #A1A1A8 !important; --linea: #E7E7EA !important;
+  --acento: #0B0B0C !important; --acento-suave: #ECECEE !important; --acento-texto: #FFFFFF !important;
+  --sombra: none !important; --r: 14px !important; --r-s: 10px !important; --r-xs: 7px !important;
+  --fuente: "Inter", -apple-system, system-ui, "Segoe UI", Roboto, sans-serif !important; --fuente-titulos: var(--fuente) !important;
+  background: var(--fondo) !important; background-image: none !important;
+}
+html[data-aparato="oficina"][data-modo="oscuro"] {
+  --fondo: #0B0B0C !important; --carta: #0B0B0C !important; --carta-2: #1A1A1D !important; --texto: #F2F2F3 !important;
+  --suave: #9A9AA2 !important; --tenue: #5F5F66 !important; --linea: #26262A !important;
+  --acento: #F2F2F3 !important; --acento-suave: #1F1F22 !important; --acento-texto: #0B0B0C !important;
+}
+html[data-aparato="oficina"] body { background: var(--fondo) !important; background-image: none !important; font-family: var(--fuente); }
+html[data-aparato="oficina"] body::before, html[data-aparato="oficina"] body::after { display: none !important; }
+/* sin dibujos de fondo: es la carcasa limpia */
+html[data-aparato="oficina"] #c-fondo, html[data-aparato="oficina"] .c-fondo-carta { display: none !important; }
+html[data-aparato="oficina"] h1, html[data-aparato="oficina"] h2, html[data-aparato="oficina"] h3 { font-family: var(--fuente) !important; letter-spacing: -.02em; }
+html[data-aparato="oficina"] h1 { font-weight: 750 !important; }
+html[data-aparato="oficina"] h2 { font-weight: 700; }
+
+/* cartas planas con borde fino, cifras grandes */
+html[data-aparato="oficina"] .c-carta { background: var(--carta); border: 1px solid var(--linea); box-shadow: none; border-radius: var(--r); }
+html[data-aparato="oficina"] .c-foco::before, html[data-aparato="oficina"] .c-foco::after { display: none; }
+html[data-aparato="oficina"] .cifra { font-weight: 750; letter-spacing: -.02em; }
+html[data-aparato="oficina"] .c-eti { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--suave); }
+
+/* botones en píldora; el principal, en negro (en oscuro, en blanco) */
+html[data-aparato="oficina"] .c-btn { border-radius: 999px; border: 1px solid var(--linea); background: var(--fondo); color: var(--texto); box-shadow: none; font-weight: 600; }
+html[data-aparato="oficina"] .c-btn:hover { background: var(--carta-2); }
+html[data-aparato="oficina"] .c-btn.pri, html[data-aparato="oficina"] .c-btn[aria-pressed="true"] { background: var(--texto); color: var(--fondo); border-color: transparent; }
+html[data-aparato="oficina"] .c-chip { background: var(--carta-2); color: var(--suave); border-radius: 999px; box-shadow: none; }
+html[data-aparato="oficina"] .c-campo { border-radius: var(--r-s); box-shadow: none; }
+html[data-aparato="oficina"] .c-barra { background: var(--carta-2); box-shadow: none; }
+html[data-aparato="oficina"] .c-barra > i { background: var(--texto); }
+html[data-aparato="oficina"] .c-toast { border-radius: 12px; background: var(--texto); color: var(--fondo); box-shadow: 0 8px 24px -12px rgba(0, 0, 0, .4); }
+
+/* el menú de abajo no se toca: es el de siempre, con su gota (lo pidió Yago el 25/11; cambiarlo además lo hacía ir a saltos) */
+
+/* ---------- el pixel art (oficina.js) ---------- */
+/* la franja de Hoy: cada hábito, un trabajador en su mesa */
+.of-franja { display: none; }
+html[data-aparato="oficina"] .of-franja { display: block; grid-column: 1 / -1; position: relative; border: 1px solid var(--linea); border-radius: var(--r);
+  overflow: hidden; line-height: 0; background: var(--of-suelo, #D4C09A); }
+html[data-aparato="oficina"] .of-franja canvas { display: block; margin: 0 auto; image-rendering: pixelated; image-rendering: crisp-edges; }
+html[data-aparato="oficina"] .of-franja .of-pie { position: absolute; left: 12px; bottom: 7px; font: 600 11.5px/1.2 var(--fuente); color: rgba(45, 35, 22, .62); }
+html[data-aparato="oficina"] .of-franja.noche .of-pie { color: rgba(235, 228, 210, .55); }   /* sigue a la hora de la oficina, no al modo */
+html[data-aparato="oficina"] .of-franja .of-quien { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 6px; }
+html[data-aparato="oficina"] .of-franja .of-quien:hover, html[data-aparato="oficina"] .of-franja .of-quien:focus-visible { outline: 2px solid var(--texto); outline-offset: 1px; }
+/* los becarios de la esquina: sin suelo, con sombritas; se esconden en el móvil (ahí ya está la app) */
+.of-becarios { display: none; }
+html[data-aparato="oficina"] .of-becarios { display: block; position: fixed; right: 14px; bottom: 12px; z-index: 140; line-height: 0; pointer-events: none; }
+html[data-aparato="oficina"] .of-becarios canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+html[data-aparato="oficina"] .of-globo { position: absolute; z-index: 1; background: #FFFFFF; color: #222222; font: 600 11.5px/1.25 var(--fuente); padding: 4px 8px;
+  border-radius: 9px; white-space: nowrap; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); animation: of-globo 3.6s ease forwards; }
+@keyframes of-globo { 0% { opacity: 0; transform: translateY(3px); } 8%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-3px); } }
+@media (max-width: 900px), (max-height: 600px) { html[data-aparato="oficina"] .of-becarios { display: none; } }
+@media (prefers-reduced-motion: reduce) { html[data-aparato="oficina"] .of-globo { animation: none; } }
+@media (max-width: 600px) { html[data-aparato="oficina"] .of-franja .of-pie { display: none; } }
+
+/* ---------- más ancho y más aire (25/11): como la página de Hábitos, que le gustó a Yago, en todas las secciones ----------
+   En pantallas anchas, cada página ocupa todo el ancho (fuera el tope de 1120 px) con más margen en los bordes y más hueco
+   entre cartas. Las que ya tienen columnas por dentro (Entreno, Salud, Docs, Gastos, el tablero de Pendientes) se abren solas;
+   Inversiones pasa la cartera a dos columnas. En el móvil no cambia nada. */
+@media (min-width: 1100px) {
+  html[data-aparato="oficina"] .app { max-width: none !important; gap: 18px !important;
+    padding-left: clamp(24px, 2.6vw, 52px) !important; padding-right: clamp(24px, 2.6vw, 52px) !important; }
+  html[data-aparato="oficina"] .app > header.top { padding-top: 10px; }
+  /* 01/12: dos columnas que se apilan cada una por su lado (.col-main y .col-lado de inversiones.html); en una rejilla de
+     filas, cada fila medía lo de la carta más alta (la Lección) y la de al lado dejaba un hueco */
+  html[data-aparato="oficina"] #v-cartera:not([hidden]) { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 18px; align-items: start; }
+  html[data-aparato="oficina"] #v-cartera > .kpis { grid-column: 1 / -1; }
+  html[data-aparato="oficina"] #v-cartera .col-main, html[data-aparato="oficina"] #v-cartera .col-lado { gap: 18px; }
+  html[data-aparato="oficina"] #v-cartera:not(:has(.col-lado > :not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- Michi, el gato de la oficina (oficina.js): arriba a la derecha, en vez del fantasma ---------- */
+html[data-aparato="oficina"] #fantasma { display: none !important; }
+.of-gato { display: none; }
+html[data-aparato="oficina"] .of-gato { display: block; position: absolute; right: 0; top: -4px; z-index: 5; line-height: 0; cursor: pointer;
+  border-radius: 12px; -webkit-tap-highlight-color: transparent; }
+html[data-aparato="oficina"] .of-gato canvas { image-rendering: pixelated; image-rendering: crisp-edges; }   /* sin habitación: la mesita flota sobre la página */
+html[data-aparato="oficina"] .of-gato:focus-visible { outline: 2px solid var(--texto); outline-offset: 2px; }
+html[data-aparato="oficina"] header.top:has(.of-gato) { padding-right: 150px; min-height: 76px; }
+@media (min-width: 1100px) { html[data-aparato="oficina"] header.top:has(.of-gato) { padding-right: 200px; min-height: 108px; } }
+html[data-aparato="oficina"] .of-gato .of-globo { right: calc(100% + 8px); left: auto; top: 50%; bottom: auto; transform: translateY(-50%);
+  white-space: normal; width: max-content; max-width: 230px; animation-name: of-globo-lado; }
+@keyframes of-globo-lado { 0% { opacity: 0; translate: 4px 0; } 8%, 85% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: -3px 0; } }
+@media (max-width: 600px) { html[data-aparato="oficina"] header.top:has(.of-gato) { padding-right: 112px; }
+  html[data-aparato="oficina"] .of-gato .of-globo { max-width: 170px; } }

@@ -14,11 +14,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Gastos">
 <link rel="preload" href="/fuentes/instrument-sans-normal-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/calma.css?v=1c2c21b0">
+<link rel="stylesheet" href="/calma.css?v=774ba5e9">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="/calma.js?v=1c2c21b0"></script>
+<script src="/calma.js?v=774ba5e9"></script>
 <script src="/anime-4.5.0.min.js"></script>
-<script src="/anima.js?v=230f1260"></script>
+<script src="/anima.js?v=774ba5e9"></script>
 <style>
   /* Estilo Calma: tokens y componentes en /calma.css (fuente: ~/estilo). Aquí solo lo de gastos. */
   body { padding: 16px; padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
@@ -77,6 +77,11 @@
   /* «Presupuestos»: nombre y límite se editan; la ✕ quita la categoría (sus gastos pasan a Otros) */
   .cat.edita { grid-template-columns: 10px minmax(0, 1fr) 96px auto; }
   .cat.edita .c-campo { min-width: 0; }
+  /* subcategorías: debajo de su madre, más pequeñas y sangradas */
+  .cat.hija { padding-left: 22px; font-size: var(--t-pequeno); min-height: 0; }
+  .cat.hija i { opacity: .55; }
+  .cat.hija .n { font-weight: 400; }
+  .cat.edita.hija .sub-presu { font-size: var(--t-pequeno); color: var(--suave); white-space: nowrap; }
   .cat .quita { border: 0; background: none; color: var(--tenue); font-size: 18px; line-height: 1; padding: 6px; cursor: pointer; border-radius: 8px; }
   .cat .quita:hover { color: var(--mal, var(--texto)); background: var(--carta-2); }
   .cat.nueva { grid-template-columns: 10px minmax(0, 1fr) 96px auto; }
@@ -347,8 +352,14 @@ let flujoSel = null;      // la banda tocada en el flujo
 
 // Color por categoría según su posición: los 8 huecos de la paleta validada (--serie-1…8).
 // Sigue a la categoría, no a su gasto: filtrar no repinta nada.
-const color = id => `var(--serie-${Math.max(0, S.cats.findIndex(c => c.id === id)) % 8 + 1})`;
-const catN = id => (S.cats.find(c => c.id === id) || {n: id}).n;
+// subcategorías (02/12): `padre` en la categoría. Llevan el color de su madre y se nombran «Ocio · Escalada»
+const raizDe = id => (S.cats.find(c => c.id === id) || {}).padre || id;
+const arriba = () => S.cats.filter(c => !c.padre);
+const color = id => `var(--serie-${Math.max(0, arriba().findIndex(c => c.id === raizDe(id))) % 8 + 1})`;
+const catN = id => { const c = S.cats.find(x => x.id === id) || {n: id}, p = c.padre && S.cats.find(x => x.id === c.padre); return p ? `${p.n} · ${c.n}` : c.n; };
+// para los desplegables: cada categoría y, detrás, sus subcategorías
+const catsOrden = () => arriba().flatMap(c => [c, ...S.cats.filter(x => x.padre === c.id)]);
+const hijas = id => S.cats.filter(x => x.padre === id);
 const viajeN = id => (S.viajes.find(v => v.id === id) || {n: ""}).n;
 const SIMB = {EUR: "€", GBP: "£", USD: "$", CHF: "CHF", SEK: "kr", NOK: "kr", DKK: "kr", CZK: "Kč", PLN: "zł", HUF: "Ft", JPY: "¥", MAD: "DH"};
 const enMoneda = (n, m) => eur(n).replace(/€$/, SIMB[m] || m);
@@ -539,6 +550,30 @@ function categorias(ritmo) {
       if (c.devuelto) fila.append(el("span", "sub", `Ya descontados ${eur(c.devuelto)} que te han devuelto`));
     }
     cats.append(fila);
+    if (!editaPresu) {
+      for (const s of (c.subs || []).filter(s => s.gastado)) {   // el desglose: lo de cada subcategoría
+        const f2 = el("button", "cat hija");
+        f2.style.setProperty("--c", color(c.id));
+        f2.setAttribute("aria-pressed", filtro === s.id);
+        f2.onclick = () => { filtro = filtro === s.id ? null : s.id; movimientos(); categorias(ritmo); };
+        f2.append(el("i"), el("span", "n", s.n), el("span", "v", eur(s.gastado)));
+        cats.append(f2);
+      }
+    } else {
+      for (const s of hijas(c.id)) {
+        const f2 = el("div", "cat edita hija"), n2 = Object.assign(el("input", "c-campo n"), {value: s.n, maxLength: 40});
+        f2.style.setProperty("--c", color(c.id));
+        n2.setAttribute("aria-label", `Nombre de la subcategoría ${s.n}`);
+        n2.onchange = () => { const v = n2.value.trim(); if (!v) { n2.value = s.n; return; } S.cats.find(x => x.id === s.id).n = v; guardar(`Ahora se llama ${v}`); };
+        const q2 = el("button", "quita", "✕");
+        Object.assign(q2, {type: "button", title: `Quitar ${s.n}`});
+        q2.setAttribute("aria-label", `Quitar la subcategoría ${s.n}`);
+        q2.onclick = () => quitaCat(s);
+        f2.append(el("i"), n2, el("span", "sub-presu", "en " + c.n), q2);
+        cats.append(f2);
+      }
+      cats.append(filaNuevaSub(c));
+    }
   }
   if (editaPresu) cats.append(filaNuevaCat());
   if (R.inversion && (R.inversion.presu || R.inversion.aportado) && !editaPresu) {   // lo que sale a invertir: un fijo, como la hucha
@@ -549,9 +584,9 @@ function categorias(ritmo) {
     if (iv.presu) v.append(el("small", null, " / " + eur0(iv.presu)));
     fila.append(el("i"), el("span", "n", "Inversión"), v);
     if (iv.presu) { const b = el("div", "barra-ritmo"); barra(b, ap, iv.presu, null); fila.append(b); }
-    fila.append(el("span", "sub", iv.aportado == null ? "Previsto para invertir este ciclo."
+    fila.append(el("span", "sub", (iv.aportado == null ? "Previsto para invertir este ciclo."
       : ap >= iv.presu ? "Invertido este ciclo (de Inversiones)." : `Te quedan ${eur(iv.presu - ap)} por invertir este ciclo.`)
-      + (iv.multas ? ` Incluye ${eur(iv.multas)} de multas por ${iv.n_multas} hábito${iv.n_multas === 1 ? "" : "s"} sin hacer.` : ""));
+      + (iv.multas ? ` Incluye ${eur(iv.multas)} de multas por ${iv.n_multas} hábito${iv.n_multas === 1 ? "" : "s"} sin hacer.` : "")));
     cats.append(fila);
   }
   if (R.aparte && !editaPresu) {   // lo que este ciclo pone para viajes: un fijo más, aunque no sea una categoría
@@ -589,18 +624,42 @@ function filaNuevaCat() {
   };
   return fila;
 }
+function filaNuevaSub(c) {
+  const fila = el("form", "cat nueva hija"), n = el("input", "c-campo"), b = el("button", "c-btn mini", "Añadir");
+  Object.assign(n, {placeholder: `Subcategoría de ${c.n}`, maxLength: 40, required: true});
+  n.setAttribute("aria-label", `Nombre de la subcategoría nueva de ${c.n}`);
+  fila.style.setProperty("--c", "var(--tenue)");
+  fila.append(el("i"), n, b);
+  fila.onsubmit = e => {
+    e.preventDefault();
+    const nombre = n.value.trim();
+    if (!nombre) return;
+    if (S.cats.length >= 30) { toast("Como mucho 30 categorías y subcategorías"); return; }
+    if (hijas(c.id).some(x => x.n.toLowerCase() === nombre.toLowerCase())) { toast(`Ya tienes «${nombre}» en ${c.n}`); return; }
+    let id = slug(nombre), k = 2;
+    while (S.cats.some(x => x.id === id)) id = `${slug(nombre).slice(0, 17)}-${k++}`;
+    const ultima = [c, ...hijas(c.id)].at(-1), i = S.cats.findIndex(x => x.id === ultima.id);
+    S.cats.splice(i + 1, 0, {id, n: nombre, presu: 0, padre: c.id});   // su presupuesto es el de la madre
+    guardar(`Subcategoría nueva: ${c.n} · ${nombre}`);
+  };
+  return fila;
+}
 function quitaCat(c) {
   if (S.cats.length <= 1) { toast("Tiene que quedar al menos una"); return; }
-  const destino = c.id === "otros" ? S.cats.filter(x => x.id !== c.id).at(-1) : (S.cats.find(x => x.id === "otros") || S.cats.filter(x => x.id !== c.id).at(-1));
-  const n = S.gastos.filter(g => g.cat === c.id).length + (S.ingresos || []).filter(i => i.cat === c.id).length;
-  const reglas = (S.reglas || []).filter(x => x.cat === c.id).length;
+  // una subcategoría devuelve lo suyo a su madre; una categoría se lleva también sus subcategorías
+  const madre = c.padre && S.cats.find(x => x.id === c.padre);
+  const llevan = [c.id, ...hijas(c.id).map(x => x.id)];
+  const destino = madre ? madre : c.id === "otros" ? S.cats.filter(x => x.id !== c.id).at(-1) : (S.cats.find(x => x.id === "otros") || S.cats.filter(x => x.id !== c.id).at(-1));
+  const n = S.gastos.filter(g => llevan.includes(g.cat)).length + (S.ingresos || []).filter(i => llevan.includes(i.cat)).length;
+  const reglas = (S.reglas || []).filter(x => llevan.includes(x.cat)).length;
   if (!confirm(`¿Quitar «${c.n}»?` + (n ? `\n\nSus ${n} movimientos pasan a «${destino.n}».` : "") + (reglas ? `\nSe borran ${reglas} regla${reglas > 1 ? "s" : ""} que mandaban ahí.` : ""))) return;
   const antes = structuredClone({cats: S.cats, gastos: S.gastos, ingresos: S.ingresos, reglas: S.reglas});
-  for (const g of S.gastos) if (g.cat === c.id) g.cat = destino.id;
-  for (const i of S.ingresos || []) if (i.cat === c.id) i.cat = destino.id;
-  S.reglas = (S.reglas || []).filter(x => x.cat !== c.id);
-  S.cats = S.cats.filter(x => x.id !== c.id);
-  if (filtro === c.id) filtro = null;
+  for (const g of S.gastos) if (llevan.includes(g.cat)) g.cat = destino.id;
+  for (const i of S.ingresos || []) if (llevan.includes(i.cat)) i.cat = destino.id;
+  if (madre) for (const x of S.reglas || []) { if (x.cat === c.id) x.cat = madre.id; }   // las reglas de una sub siguen valiendo en su madre
+  S.reglas = (S.reglas || []).filter(x => !llevan.includes(x.cat));
+  S.cats = S.cats.filter(x => !llevan.includes(x.id));
+  if (llevan.includes(filtro)) filtro = null;
   guardar(`Quitada: ${c.n}`);
   toast(`Quitada «${c.n}»`, () => { Object.assign(S, antes); guardar(`«${c.n}» ha vuelto`); });
 }
@@ -652,7 +711,7 @@ function tipos() {
 function chips() {
   const c = $("#chips");
   c.replaceChildren();
-  for (const [id, n] of [["", "Auto"], ...S.cats.map(x => [x.id, x.n])]) {
+  for (const [id, n] of [["", "Auto"], ...catsOrden().map(x => [x.id, catN(x.id)])]) {
     const b = el("button", null, n);
     b.type = "button";
     if (id) {
@@ -673,7 +732,7 @@ function fechaTxt(d) {
 }
 
 function movimientos() {
-  const lista = S.gastos.filter(g => g.dia >= R.inicio && g.dia <= R.fin && (!filtro || g.cat === filtro))
+  const lista = S.gastos.filter(g => g.dia >= R.inicio && g.dia <= R.fin && (!filtro || g.cat === filtro || raizDe(g.cat) === filtro))
     .sort((a, b) => b.dia.localeCompare(a.dia) || b.id.localeCompare(a.id));
   $("#n-mov").textContent = filtro ? `${catN(filtro)} · ${lista.length}` : String(lista.length);
   const c = $("#movs");
@@ -724,7 +783,7 @@ function editor(g) {
   f.dia.value = g.dia;
   f.comercio.value = g.comercio;
   f.nota.value = g.nota;
-  f.cat.append(...S.cats.map(c => new Option(c.n, c.id, false, c.id === g.cat)));
+  f.cat.append(...catsOrden().map(c => new Option(catN(c.id), c.id, false, c.id === g.cat)));
   f.viaje.append(new Option("Sin viaje: cuenta en el ciclo", "", false, !g.viaje),
                  ...S.viajes.map(v => new Option("Viaje: " + v.n, v.id, false, v.id === g.viaje)));
   f.viaje.hidden = !S.viajes.length;
@@ -995,7 +1054,7 @@ function editorIngreso(i) {
   f.dia.value = i.dia;
   f.tipo.value = i.tipo;
   f.nota.value = i.nota || i.comercio;
-  f.cat.append(...S.cats.map(c => new Option(c.n, c.id, false, c.id === i.cat)));
+  f.cat.append(...catsOrden().map(c => new Option(catN(c.id), c.id, false, c.id === i.cat)));
   const ver = () => { f.cat.hidden = f.tipo.value !== "devuelve"; };
   ver();
   f.tipo.onchange = ver;
@@ -1088,7 +1147,7 @@ function propuestaFila(p, nueva) {
   txt.setAttribute("aria-label", "Texto que buscar en el concepto");
   txt.style.cssText = "width:9em;min-height:32px;display:inline-block";
   const sel = el("select", "c-campo");
-  sel.append(...S.cats.map(c => new Option(c.n, c.id, false, c.id === p.cat)));
+  sel.append(...catsOrden().map(c => new Option(catN(c.id), c.id, false, c.id === p.cat)));
   sel.setAttribute("aria-label", "Categoría");
   sel.style.cssText = "display:inline-block;width:auto";
   t.append(document.createTextNode(nueva ? "¿Siempre así? Si el concepto contiene " : "Propuesta: si el concepto contiene "), txt,

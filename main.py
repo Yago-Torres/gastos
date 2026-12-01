@@ -9,7 +9,7 @@ import threading
 import time
 import unicodedata
 import urllib.request
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from fastapi import Body, Cookie, FastAPI, Header, HTTPException, Request, Response
@@ -51,6 +51,31 @@ import metricas
 app = FastAPI()
 intentos.instala(app)   # 10 contraseñas malas en 15 min desde una IP: bloqueada 15 min (intentos.py)
 metricas.instala(app, "gastos-aitana" if "aitana" in str(DB) else "gastos")   # peticiones, tiempos y fallos por minuto → observa.db (metricas.py)
+
+# El registro de uso de todo (~/todo/uso.py): solo en la instancia principal (GASTOS_USO, puesto por un drop-in de
+# gastos.service); una segunda instancia no lo lleva. Las acciones y la página, no los GET de datos.
+USO = os.getenv("GASTOS_USO")
+
+
+@app.middleware("http")
+async def apunta_uso(request: Request, call_next):
+    r = await call_next(request)
+    if USO and r.status_code < 400 and (request.method != "GET" or request.url.path in ("/", "/index.html")):
+        try:
+            ua, ip = request.headers.get("user-agent") or "", request.client.host if request.client else ""
+            cli = ("pi" if ip in ("127.0.0.1", "::1") else "atajo" if "Shortcuts" in ua else
+                   ("web-movil" if re.search(r"iPhone|Android|Mobile", ua) else "web") if "Mozilla" in ua else "tom")
+            ruta = request.url.path.strip("/").split("/")
+            que = "gastos" if request.method == "GET" else "gastos:" + (ruta[1] if len(ruta) > 1 and ruta[0] == "api" else ruta[0])
+            linea = {"t": datetime.now().isoformat(timespec="seconds"), "app": "gastos", "que": que[:60], "cli": cli,
+                     "m": request.method}
+            if cli in ("pi", "atajo"):
+                linea["auto"] = True
+            with open(USO, "a", encoding="utf-8") as f:
+                f.write(json.dumps(linea, ensure_ascii=False) + "\n")
+        except Exception:
+            pass
+    return r
 # Un solo uvicorn, pero las rutas síncronas van en hilos: el atajo y la web a la vez se pisarían el leer-modificar-escribir.
 cerrojo = threading.Lock()
 
@@ -124,7 +149,7 @@ def sin_tildes(s):
 
 # Por palabra entera, en orden: "uber eats" tiene que ganar a "uber" de transporte.
 PISTAS = [
-    # solo cuenta donde exista la categoría (no todas las instancias la tienen)
+    # solo cuenta donde exista la categoría (puede no estar en todas las instancias)
     ("tabaco", {"estanco", "tabaco", "tabacos", "tabacalera", "cigarros", "cigarrillos", "pitillos", "iqos",
                 "vaper", "vapeo", "marlboro", "winston", "camel", "chesterfield", "fortuna", "ducados", "lucky strike",
                 "papel de liar"}),
@@ -216,7 +241,7 @@ def aviso_viaje(v, antes, despues):
 PAREJA = os.getenv("GASTOS_PAREJA") or ""
 PAREJA_DB = Path(os.getenv("GASTOS_PAREJA_DB") or "/no/existe")
 # Inversiones de todo (inversiones.json, solo lectura): lo comprado en cada ciclo cuenta contra el presupuesto de inversión.
-# Sin la variable (otra instancia), el presupuesto vale igual pero lo aportado no se sabe.
+# Sin la variable (una segunda instancia), el presupuesto vale igual pero lo aportado no se sabe.
 INVERSIONES = Path(os.getenv("GASTOS_INVERSIONES") or "/no/existe")
 # Multas por hábitos fallados (multas.json de todo): suman a lo que toca invertir ese ciclo.
 MULTAS = Path(os.getenv("GASTOS_MULTAS") or "/no/existe")
@@ -351,6 +376,13 @@ def clean(state):
         for c in lst(state.get("cats"))
         if isinstance(c, dict) and c.get("id") and str(c.get("n") or "").strip()
     ][:30] or [dict(c) for c in EMPTY["cats"]]
+    # subcategorías (02/12): `padre` = el id de una categoría de arriba (un solo nivel). Su gasto cuenta en la del padre
+    # (presupuesto, avisos, sugeridos) y la web la enseña debajo, desglosada. Un padre que ya no existe: queda arriba.
+    madres = {str(c["id"])[:24]: str(c.get("padre") or "")[:24] for c in lst(state.get("cats")) if isinstance(c, dict) and c.get("id")}
+    for x in cats:
+        p_ = madres.get(x["id"], "")
+        if p_ and p_ != x["id"] and p_ in madres and not madres.get(p_):
+            x["padre"] = p_
     ids = {c["id"] for c in cats}
     por_defecto = "otros" if "otros" in ids else cats[-1]["id"]
     viajes = []
@@ -436,7 +468,7 @@ def mes_mas(y, m, n):
 
 
 def ciclo(ref, cobro):
-    """[inicio, fin] del ciclo de cobro que contiene ref. Cobrando el 28, por ejemplo: del 28 al 27."""
+    """[inicio, fin] del ciclo de cobro que contiene ref. Cobrando el 28: del 28 al 27."""
     ini = dia_de(ref.year, ref.month, cobro)
     if ini > ref:
         ini = dia_de(*mes_mas(ref.year, ref.month, -1), cobro)
@@ -499,11 +531,31 @@ def aparte_en(estado, ini):
     return a["hucha"] if a["hucha"] and ini >= ciclo(date.fromisoformat(a["hucha_desde"]), a["dia_cobro"])[0] else 0
 
 
+def _ops_inversion():
+    """Las operaciones de Inversiones de todo. Desde el 01/12 las de verdad están en la cartera real de invest
+    (`perfil.invest.usuario` en inversiones.json): esas, más las provisionales de todo (plan o foto del bot)."""
+    d = json.loads(INVERSIONES.read_text("utf-8"))
+    u = ((d.get("perfil") or {}).get("invest") or {}).get("usuario")
+    if not u:
+        return d.get("operaciones") or []
+    raiz = Path(os.getenv("INVEST_DATOS", "/home/pi/invest/datos"))
+    try:
+        cs = [c for c in json.loads((raiz / "carteras.json").read_text("utf-8")) if c.get("autor") == u and c.get("tipo") == "real"]
+        quiere = (d["perfil"]["invest"].get("cartera") or
+                  (json.loads((raiz / f"u-{u}.json").read_text("utf-8")).get("perfil") or {}).get("cartera"))
+    except (OSError, ValueError):
+        return None
+    c = next((c for c in cs if c.get("id") == quiere), cs[0] if cs else {})
+    return [o for o in c.get("ops") or []] + [o for o in d.get("operaciones") or [] if o.get("src") in ("plan", "foto")]
+
+
 def aportado(ini, fin):
     """Lo metido en inversiones (compras menos ventas, con comisiones) entre ini y fin. None si no hay de dónde leerlo."""
     try:
-        ops = json.loads(INVERSIONES.read_text("utf-8")).get("operaciones") or []
+        ops = _ops_inversion()
     except (OSError, ValueError, AttributeError):
+        return None
+    if ops is None:
         return None
     total = 0.0
     for o in ops:
@@ -722,6 +774,18 @@ def aplica_regla(estado, r):
     return n
 
 
+def raices(estado):
+    """{subcategoría: su categoría de arriba}."""
+    return {c["id"]: c["padre"] for c in estado["cats"] if c.get("padre")}
+
+
+def nombre_cat(estado, cid):
+    """«Ocio · Escalada» para una subcategoría; el nombre a secas para las de arriba."""
+    por = {c["id"]: c for c in estado["cats"]}
+    c = por.get(cid) or {"n": cid}
+    return f"{por[c['padre']]['n']} · {c['n']}" if c.get("padre") in por else c["n"]
+
+
 def resumen(estado, ref=None, hoy=None):
     """Todo lo del ciclo que contiene ref: cifras, categorías, series para gráficas e insights."""
     hoy = hoy or date.today()
@@ -732,6 +796,12 @@ def resumen(estado, ref=None, hoy=None):
     devuelto = [{**i, "importe": -i["importe"], "comercio": "", "viaje": "", "lineas": [], "reparto": "medias", "orig": 0, "moneda": ""}
                 for i in estado["ingresos"] if i["tipo"] == "devuelve"]
     estado = {**estado, "gastos": [g for g in estado["gastos"] if not g["viaje"]] + devuelto}
+    # subcategorías: para las cuentas, cada gasto va a su categoría de arriba; el desglose sale de `con_subs`
+    padres = raices(estado)
+    con_subs, subcats = estado, [c for c in estado["cats"] if c.get("padre")]
+    if subcats:
+        estado = {**estado, "cats": [c for c in estado["cats"] if not c.get("padre")],
+                  "gastos": [{**g, "cat": padres.get(g["cat"], g["cat"])} for g in estado["gastos"]]}
     cobro, ingreso = estado["ajustes"]["dia_cobro"], estado["ajustes"]["ingreso"]
     ini, fin = ciclo(ref, cobro)
     dias = (fin - ini).days + 1
@@ -756,6 +826,13 @@ def resumen(estado, ref=None, hoy=None):
                      "devuelto": -suma([x for x in del_ciclo if x["importe"] < 0], c["id"]),
                      "anterior": suma(previo, c["id"]), "sugerido": sug[c["id"]]["importe"],
                      "por": sug[c["id"]]["por"]})
+    if subcats:   # el desglose de cada categoría por sus subcategorías (lo que no tiene, en la propia)
+        del_ciclo_sub = [x for x in entre(con_subs, ini, fin) if x["importe"] > 0]   # lo devuelto ya sale en `devuelto` de la madre
+        for c in cats:
+            hijas = [s for s in subcats if s["padre"] == c["id"]]
+            if hijas:
+                c["subs"] = [{"id": s["id"], "n": s["n"], "gastado": suma(del_ciclo_sub, s["id"])} for s in hijas]
+                c["subs"].append({"id": c["id"], "n": "Sin subcategoría", "gastado": suma(del_ciclo_sub, c["id"])})
 
     historico, f = [], fin
     for _ in range(6):
@@ -782,6 +859,7 @@ def resumen(estado, ref=None, hoy=None):
         "proyeccion": round(sum(c["proyeccion"] for c in cats) + aparte, 2),
         "anterior_a_esta_altura": serie_previa[min(hechos, len(serie_previa)) - 1] if hechos and serie_previa else 0,
         "cats": cats,
+        "raiz": padres,   # {subcategoría: su categoría}: para buscar en `cats` la de un gasto
         "ayer": suma([g for g in estado["gastos"] if g["dia"] == ayer]),
         "n": len([g for g in del_ciclo if g["importe"] > 0]),
         "serie": [round(x + aparte, 2) for x in acumulado(del_ciclo, ini, dias)][:hechos],
@@ -883,8 +961,9 @@ def avisos(antes, despues, g):
     if not despues["actual"]:
         return []
     out = []
-    c0 = next(c for c in antes["cats"] if c["id"] == g["cat"])
-    c1 = next(c for c in despues["cats"] if c["id"] == g["cat"])
+    cid = despues.get("raiz", {}).get(g["cat"], g["cat"])
+    c0 = next(c for c in antes["cats"] if c["id"] == cid)
+    c1 = next(c for c in despues["cats"] if c["id"] == cid)
     p = c1["presu"]
     quedan = (date.fromisoformat(despues["fin"]) - date.today()).days + 1
     if p and c0["gastado"] <= p < c1["gastado"]:
@@ -999,7 +1078,7 @@ def apunta(a: dict = Body(...), gastos_sesion: str = Cookie(None), authorization
         estado = escribe(estado)
     g = next(x for x in estado["gastos"] if x["id"] == g["id"])
     r = resumen(estado, date.fromisoformat(g["dia"]))
-    c = next(x for x in r["cats"] if x["id"] == g["cat"])
+    c = next(x for x in r["cats"] if x["id"] == r["raiz"].get(g["cat"], g["cat"]))
     donde = ((f" · {g['comercio']}" if g["comercio"] else (f" · {g['nota']}" if g["nota"] else ""))
              + (f" · {en_moneda(g['orig'], g['moneda'])}" if g["orig"] else "") + (" · ya con el cargo real del banco" if e else ""))
     v = next((v for v in estado["viajes"] if v["id"] == g["viaje"]), None)
@@ -1171,7 +1250,7 @@ def apunta_ingreso(a: dict = Body(...), gastos_sesion: str = Cookie(None), autho
     r = resumen(estado, date.fromisoformat(x["dia"]))
     donde = f" · {x['nota'] or x['comercio']}" if x["nota"] or x["comercio"] else ""
     if tipo == "devuelve":
-        c = next(c for c in r["cats"] if c["id"] == x["cat"])
+        c = next(c for c in r["cats"] if c["id"] == r["raiz"].get(x["cat"], x["cat"]))
         texto = (f"+{eur(imp)} · te devuelven de {c['n']}{donde}\n{c['n']} este ciclo: {eur(c['gastado'])}"
                  + (f" de {eur(c['presu'])}" if c["presu"] else ""))
     else:

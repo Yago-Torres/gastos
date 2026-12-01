@@ -125,6 +125,19 @@ e["ajustes"]["inversion"] = 50   # aportó más de lo previsto: cuenta lo aporta
 assert m.resumen(e, hoy=_d(2026, 10, 28))["inversion"]["cuenta"] == 72
 m.INVERSIONES = viejo_inv
 
+# subcategorías (02/12): su gasto cuenta en la de arriba (presupuesto, avisos) y sale desglosado; un padre que no existe, fuera
+s = m.clean({"cats": [{"id": "ocio", "n": "Ocio", "presu": 60}, {"id": "escalada", "n": "Escalada", "padre": "ocio"},
+                      {"id": "x", "n": "X", "padre": "escalada"}, {"id": "y", "n": "Y", "padre": "nada"}, {"id": "otros", "n": "Otros"}],
+             "gastos": [{"id": "1", "dia": "2026-10-29", "importe": 40, "cat": "escalada"}, {"id": "2", "dia": "2026-10-29", "importe": 10, "cat": "ocio"}],
+             "ajustes": {"dia_cobro": 28, "ingreso": 1000}})
+assert [c.get("padre") for c in s["cats"]] == [None, "ocio", None, None, None], s["cats"]   # nietas y huérfanas: arriba
+assert m.clean(s) == s and m.nombre_cat(s, "escalada") == "Ocio · Escalada"
+r = m.resumen(s, hoy=_d(2026, 10, 30))
+oc = next(c for c in r["cats"] if c["id"] == "ocio")
+assert oc["gastado"] == 50 and [x["gastado"] for x in oc["subs"]] == [40, 10] and "escalada" not in [c["id"] for c in r["cats"]]
+assert r["raiz"] == {"escalada": "ocio"} and r["presu"] == 60
+assert m.avisos(r, r, {"cat": "escalada", "importe": 40}) == []   # se busca por su categoría de arriba
+
 # una instancia con nombre (una segunda) lo pone en la página; la principal se queda igual
 h = '<title>Gastos</title><meta name="apple-mobile-web-app-title" content="Gastos"><h1>Gastos</h1>'
 assert m.con_nombre(h, "") == h

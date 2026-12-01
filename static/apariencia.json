@@ -10,8 +10,73 @@
   "esquinas": "suaves",
   "fondo": "sutil",
   "paleta": "hormigon",
-  "aparato": "calma"
+  "aparato": "calma",
+  "oficinista": "gato"
  },
+ "oficinistas": [
+  {
+   "id": "gato",
+   "nombre": "Michi, el gato"
+  },
+  {
+   "id": "perro",
+   "nombre": "Toby, el perro"
+  },
+  {
+   "id": "robot",
+   "nombre": "El robot"
+  },
+  {
+   "id": "tecnico",
+   "nombre": "El técnico"
+  },
+  {
+   "id": "fontanero",
+   "nombre": "El fontanero"
+  },
+  {
+   "id": "inversor",
+   "nombre": "El inversor"
+  },
+  {
+   "id": "cocinera",
+   "nombre": "La cocinera"
+  },
+  {
+   "id": "astronauta",
+   "nombre": "El astronauta"
+  },
+  {
+   "id": "medica",
+   "nombre": "La médica"
+  },
+  {
+   "id": "pintora",
+   "nombre": "La pintora"
+  },
+  {
+   "id": "dj",
+   "nombre": "El DJ"
+  },
+  {
+   "id": "jardinera",
+   "nombre": "La jardinera"
+  },
+  {
+   "id": "programadora",
+   "nombre": "La programadora"
+  },
+  {
+   "id": "cientifica",
+   "nombre": "La científica"
+  }
+ ],
+ "oficina_colores": {
+  "piel": ["#F6DCC4", "#F2D0B1", "#E0B18F", "#C68C62", "#8D5A3B", "#5C3A24"],
+  "pelo": ["#1A1A1A", "#2B1D14", "#5A3A1E", "#8B4A2B", "#C08A3E", "#D9C27A", "#A33B2B", "#6D6D6D", "#E39B4B", "#F2F2F2"],
+  "ropa": ["#2A78D6", "#8B5CF6", "#EB6834", "#0E9BB5", "#3E8E4E", "#D08A2E", "#C94F3D", "#1F2937", "#64748B", "#F2F2F2"]
+ },
+
  "temas": [
   {
    "id": "hormigon",
@@ -2860,6 +2925,10 @@
   {
    "id": "conserje",
    "nombre": "Conserje"
+  },
+  {
+   "id": "oficina",
+   "nombre": "Oficina"
   }
  ]
 }

@@ -8,6 +8,8 @@ const calma = (() => {
      Para no pintar ni un fotograma con los colores de antes, lo último calculado se guarda en localStorage
      (calma-tema) y se aplica aquí mismo, en el <head>, antes de que se vea nada. Luego se pide lo nuevo. */
   const raiz = document.documentElement;
+  // la versión de esta copia (?v= que pone aplica.sh): oficina.js se pide con la misma, así Cloudflare no sirve una vieja
+  const VERSION = (document.currentScript && new URL(document.currentScript.src).search) || "";
   const leeLocal = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const ponLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
   const oscuroSistema = matchMedia("(prefers-color-scheme: dark)");
@@ -32,6 +34,9 @@ const calma = (() => {
     raiz.dataset.modo = oscuro ? "oscuro" : "claro";
     // la carcasa (Ajustes → Aparato): hardware.css cuelga todo de html[data-aparato="hardware"]; Calma no lleva atributo
     if (tema.aparato && tema.aparato !== "calma") raiz.dataset.aparato = tema.aparato; else delete raiz.dataset.aparato;
+    // Oficina (oficina.css + oficina.js): el pixel art solo se baja con ese aparato, una vez; se monta y desmonta solo
+    if (tema.aparato === "oficina" && !document.getElementById("c-oficina"))
+      document.head.append(Object.assign(document.createElement("script"), {id: "c-oficina", src: "/oficina.js" + VERSION, defer: true}));
     // Solarpunk (solar.css): cada página abre con su foto, una de día y otra de noche (los créditos van en el CSS)
     if (tema.aparato === "solar") raiz.dataset.foto = (FOTOS[document.title.trim().toLowerCase()] || FOTOS.hoy)[oscuro ? 1 : 0];
     else delete raiz.dataset.foto;
