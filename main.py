@@ -907,10 +907,11 @@ def insights(r, del_ciclo, hoy):
         pct = round(ahorro * 100 / (r["ingreso"] + r["extra"]))
         apartes = ([f"{eur(r['aparte'])} apartados para viajes"] if r["aparte"] else []) + \
                   ([f"{eur(r['inversion']['cuenta'])} invertidos"] if r["inversion"] and r["inversion"]["cuenta"] else [])
-        y_viajes = (", aparte de " if r["inversion"] and r["inversion"]["cuenta"] else ", con ") + " y ".join(apartes) if apartes else ""
+        # la proyección ya lleva lo invertido: «aparte de» hacía creer que eran dos agujeros (18/12)
+        con = f" (con {' y '.join(apartes)})" if apartes else ""
         out.append(("ok" if pct >= 20 else "ojo" if pct >= 0 else "mal",
-                    f"A este ritmo cerrarás el ciclo en {eur(r['proyeccion'])}"
-                    + (f" y ahorrarás {eur(ahorro)} ({pct} %){y_viajes}." if ahorro >= 0 else f": {eur(-ahorro)} más de lo que cobras{y_viajes}.")))
+                    f"A este ritmo cerrarás el ciclo en {eur(r['proyeccion'])}{con}"
+                    + (f" y ahorrarás {eur(ahorro)} ({pct} %)." if ahorro >= 0 else f": {eur(-ahorro)} más de lo que te entra.")))
     if r["actual"]:
         for s in r["suscripciones"]:
             d = (date.fromisoformat(s["proximo"]) - hoy).days
